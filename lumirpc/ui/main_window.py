@@ -30,6 +30,7 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QRadioButton,
+    QSizePolicy,
     QSpinBox,
     QStatusBar,
     QSystemTrayIcon,
@@ -156,7 +157,7 @@ class LumiMainWindow(QMainWindow):
 
         self.adjustSize()
         self.setMinimumWidth(510)
-        self.resize(540, min(650, self.sizeHint().height()))
+        self.resize(540, self.sizeHint().height())
 
     # ------------------------------------------------------------------ Menu Bar
 
@@ -288,8 +289,25 @@ class LumiMainWindow(QMainWindow):
         central = QWidget()
         self.setCentralWidget(central)
 
-        root = QVBoxLayout(central)
-        root.setContentsMargins(12, 8, 12, 8)
+        outer = QVBoxLayout(central)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        form_host = QWidget()
+        form_host.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        form_host.setMaximumWidth(720)
+
+        h_center = QHBoxLayout()
+        h_center.setContentsMargins(0, 0, 0, 0)
+        h_center.setSpacing(0)
+        h_center.addStretch(1)
+        h_center.addWidget(form_host, 100)
+        h_center.addStretch(1)
+        outer.addLayout(h_center)
+        outer.addStretch(1)
+
+        root = QVBoxLayout(form_host)
+        root.setContentsMargins(12, 8, 12, 10)
         root.setSpacing(6)
 
         # ---- Row 1: ID | Type | Display ----
@@ -399,7 +417,9 @@ class LumiMainWindow(QMainWindow):
         # ---- Section 3: Timestamp (CustomRP radio buttons + Start / End) ----
         ts_col = QVBoxLayout()
         ts_col.setSpacing(2)
-        ts_col.addWidget(QLabel("Timestamp"))
+        lbl_ts = QLabel("Timestamp")
+        lbl_ts.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        ts_col.addWidget(lbl_ts)
 
         self._ts_group = QButtonGroup(self)
         self._ts_radios: dict[TimestampMode, QRadioButton] = {}
@@ -451,8 +471,12 @@ class LumiMainWindow(QMainWindow):
         img_grid.setHorizontalSpacing(8)
         img_grid.setVerticalSpacing(6)
 
-        img_grid.addWidget(QLabel("Large Image"), 0, 1)
-        img_grid.addWidget(QLabel("Small Image"), 0, 3)
+        lbl_large = QLabel("Large Image")
+        lbl_large.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        lbl_small = QLabel("Small Image")
+        lbl_small.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        img_grid.addWidget(lbl_large, 0, 1)
+        img_grid.addWidget(lbl_small, 0, 3)
 
         self._large_img_combo = _NoWheelComboBox()
         self._large_img_combo.setEditable(True)
@@ -511,8 +535,12 @@ class LumiMainWindow(QMainWindow):
         btn_grid.setHorizontalSpacing(8)
         btn_grid.setVerticalSpacing(6)
 
-        btn_grid.addWidget(QLabel("Button 1"), 0, 1)
-        btn_grid.addWidget(QLabel("Button 2"), 0, 3)
+        lbl_b1 = QLabel("Button 1")
+        lbl_b1.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        lbl_b2 = QLabel("Button 2")
+        lbl_b2.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        btn_grid.addWidget(lbl_b1, 0, 1)
+        btn_grid.addWidget(lbl_b2, 0, 3)
 
         self._btn1_label = QLineEdit()
         self._btn1_label.setMaxLength(32)

@@ -89,28 +89,14 @@ sudo dnf install python3-pyqt6
 
 ### One-Paste Install
 
-**While the repo is private** (via GitHub CLI `gh`):
-
-```bash
-gh api repos/lunagoat/LumiRPC/contents/install.sh -H "Accept: application/vnd.github.raw" | bash
-```
-
-**While the repo is private** (plain `git` + SSH):
-
-```bash
-d="${XDG_DATA_HOME:-$HOME/.local/share}/lumirpc"; ([ -d "$d/.git" ] && git -C "$d" pull --ff-only || git clone --depth 1 git@github.com:lunagoat/LumiRPC.git "$d") && "$d/install.sh"
-```
-
-**Once the repo is public** (via `curl`):
-
 ```bash
 curl -fsSL https://raw.githubusercontent.com/lunagoat/LumiRPC/main/install.sh | bash
 ```
 
-**From a local checkout:**
+**Or from a local checkout:**
 
 ```bash
-git clone git@github.com:lunagoat/LumiRPC.git
+git clone https://github.com/lunagoat/LumiRPC.git
 cd LumiRPC
 ./install.sh
 lumirpc

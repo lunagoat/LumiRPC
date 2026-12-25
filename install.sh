@@ -47,12 +47,10 @@ else
     mkdir -p "$(dirname "${DATA_DIR}")"
     rm -rf "${DATA_DIR}"
     echo "Cloning ${REPO_SLUG} into ${DATA_DIR}..."
-    if git clone --depth 1 "git@github.com:${REPO_SLUG}.git" "${DATA_DIR}" 2>/dev/null; then
-      :
-    elif command -v gh >/dev/null 2>&1 && gh repo clone "${REPO_SLUG}" "${DATA_DIR}" -- --depth 1 2>/dev/null; then
+    if git clone --depth 1 "https://github.com/${REPO_SLUG}.git" "${DATA_DIR}" 2>/dev/null; then
       :
     else
-      git clone --depth 1 "https://github.com/${REPO_SLUG}.git" "${DATA_DIR}"
+      git clone --depth 1 "git@github.com:${REPO_SLUG}.git" "${DATA_DIR}"
     fi
   fi
   INSTALL_DIR="${DATA_DIR}"

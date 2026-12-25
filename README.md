@@ -6,16 +6,18 @@ LumiRPC speaks Discord's local IPC protocol directly in pure Python with zero th
 
 ## Features
 
-- **Full CustomRP-style Rich Presence editor**
-  - **Activity Types:** Playing, Listening to, Watching, and Competing in
-  - **Status Display Control:** Choose whether Discord prioritizes Application Name, State, or Details
+- **Compact CustomRP-style Desktop UI**
+  - Clean single-window layout mirroring CustomRP 1.19 (`ID / Type / Display`, `Name`, `Details + URL`, `State + URL`, `Party`, `Timestamp` radios + `Start`/`End`, side-by-side `Large/Small Image` and `Button 1/2`, bottom `Connect / Disconnect / Update Presence` bar)
+  - Optional floating **Live Discord Preview** (`Help → Live Preview Window` / `Ctrl+P`) that updates in real time as you type, fetches assets & image URLs asynchronously, and ticks timers live
+- **Full Rich Presence Field Support**
+  - **Activity Types:** Playing, Listening, Watching, and Competing
+  - **Status Display Control:** Choose whether Discord prioritizes Name, State, or Details
+  - **Custom Activity Name** override (`Name` field)
   - **Details & State** with optional clickable `details_url` and `state_url` hyperlinks
   - **Party Size & Max** (e.g. `In Lobby (2 of 4)`)
-  - **Flexible Timestamps:** None, Since Connected, Since Updated, Local Time (since midnight), Custom Start Time, Countdown Duration (`HH:MM:SS` remaining), and Custom Start & End Range (progress bar)
-  - **Large & Small Images:** Auto-fetch uploaded application assets from Discord's public API **or** paste direct `https://` image/GIF URLs, complete with hover tooltips and optional click URLs
-  - **Up to 2 Interactive Buttons** with custom labels and URLs
-- **Live Discord Profile Card Preview**
-  - Updates in real time as you type, fetches Discord assets & external image URLs asynchronously, ticks elapsed/remaining timers live, and shows your connected Discord account
+  - **Timestamps:** None, Since last connection, Since last presence update, Since LumiRPC started, Your local time, and Custom timestamp (with optional End timestamp)
+  - **Large & Small Images:** Auto-fetches uploaded application assets from Discord's public API **or** accepts direct `https://` image/GIF URLs, with hover tooltips and click URLs
+  - **Up to 2 Interactive Buttons** with custom text and URLs
 - **Multi-Preset Management**
   - Create, duplicate, rename, delete, import, and export presets as JSON
   - 1-click preset switching from the top bar, system tray menu, or CLI (`lumirpc --preset "Coding"`)

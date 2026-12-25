@@ -346,6 +346,7 @@ class DiscordRPCManager:
         self._socket_path: str = ""
         self._connected_at: float | None = None
         self._updated_at: float | None = None
+        self._app_started_at: float = time.time()
 
     @property
     def is_connected(self) -> bool:
@@ -482,6 +483,7 @@ class DiscordRPCManager:
                     payload = preset.to_activity_payload(
                         connected_at=now,
                         updated_at=now,
+                        app_started_at=self._app_started_at,
                         now=now,
                     )
                     self._client.set_activity(payload)
@@ -510,6 +512,7 @@ class DiscordRPCManager:
                 payload = preset.to_activity_payload(
                     connected_at=conn_at,
                     updated_at=now,
+                    app_started_at=self._app_started_at,
                     now=now,
                 )
                 try:

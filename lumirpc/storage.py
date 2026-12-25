@@ -31,9 +31,10 @@ def _make_default_preset() -> Preset:
         id="default",
         name="Default",
         client_id="",
+        activity_name="",
         app_name="",
-        details="Chilling on Linux",
-        state="Using LumiRPC",
+        details="",
+        state="",
         timestamp_mode=TimestampMode.SINCE_CONNECT.value,
     )
 

@@ -22,9 +22,9 @@ class ActivityType(IntEnum):
     def label(self) -> str:
         return {
             ActivityType.PLAYING: "Playing",
-            ActivityType.LISTENING: "Listening to",
+            ActivityType.LISTENING: "Listening",
             ActivityType.WATCHING: "Watching",
-            ActivityType.COMPETING: "Competing in",
+            ActivityType.COMPETING: "Competing",
         }[self]
 
     @property
@@ -47,9 +47,9 @@ class StatusDisplayType(IntEnum):
     @property
     def label(self) -> str:
         return {
-            StatusDisplayType.NAME: "Application Name (Default)",
-            StatusDisplayType.STATE: "State Text",
-            StatusDisplayType.DETAILS: "Details Text",
+            StatusDisplayType.NAME: "Name",
+            StatusDisplayType.STATE: "State",
+            StatusDisplayType.DETAILS: "Details",
         }[self]
 
 
@@ -59,7 +59,10 @@ class TimestampMode(str, Enum):
     NONE = "none"
     SINCE_CONNECT = "since_connect"
     SINCE_UPDATE = "since_update"
+    SINCE_APP_START = "since_app_start"
     LOCAL_TIME = "local_time"
+    CUSTOM = "custom"
+    # Legacy aliases kept for backward compatibility with older configs
     CUSTOM_START = "custom_start"
     CUSTOM_COUNTDOWN = "custom_countdown"
     CUSTOM_RANGE = "custom_range"
@@ -68,12 +71,14 @@ class TimestampMode(str, Enum):
     def label(self) -> str:
         return {
             TimestampMode.NONE: "None",
-            TimestampMode.SINCE_CONNECT: "Since Connected (Elapsed)",
-            TimestampMode.SINCE_UPDATE: "Since Presence Updated (Elapsed)",
-            TimestampMode.LOCAL_TIME: "Local Time (Since Midnight)",
-            TimestampMode.CUSTOM_START: "Custom Start Time (Elapsed)",
-            TimestampMode.CUSTOM_COUNTDOWN: "Countdown Duration (Remaining)",
-            TimestampMode.CUSTOM_RANGE: "Custom Start & End (Progress)",
+            TimestampMode.SINCE_CONNECT: "Since last connection",
+            TimestampMode.SINCE_UPDATE: "Since last presence update",
+            TimestampMode.SINCE_APP_START: "Since LumiRPC started",
+            TimestampMode.LOCAL_TIME: "Your local time",
+            TimestampMode.CUSTOM: "Custom timestamp",
+            TimestampMode.CUSTOM_START: "Custom timestamp",
+            TimestampMode.CUSTOM_COUNTDOWN: "Custom timestamp",
+            TimestampMode.CUSTOM_RANGE: "Custom timestamp",
         }[self]
 
 
@@ -86,6 +91,14 @@ def _clean(value: str) -> str:
     return value.strip()
 
 
+def _pad_discord_str(value: str) -> str:
+    """Discord IPC rejects 1-character strings; pad with a space like CustomRP."""
+    s = _clean(value)
+    if len(s) == 1:
+        return s + " "
+    return s
+
+
 @dataclass
 class Preset:
     """A saved Discord Rich Presence configuration preset."""
@@ -93,6 +106,9 @@ class Preset:
     id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
     name: str = "Default"
     client_id: str = ""
+    # Custom activity name override (sent as activity.name when non-empty)
+    activity_name: str = ""
+    # Cached Discord Developer Portal application name (used in preview fallback)
     app_name: str = ""
     activity_type: int = int(ActivityType.PLAYING)
     status_display_type: int = int(StatusDisplayType.NAME)
@@ -106,10 +122,10 @@ class Preset:
     party_max: int = 0
 
     timestamp_mode: str = TimestampMode.NONE.value
-    # Unix epoch seconds for custom start/end modes
     custom_start_ts: int = 0
+    custom_end_enabled: bool = False
     custom_end_ts: int = 0
-    # Seconds remaining from update time when using CUSTOM_COUNTDOWN
+    # Kept for backwards compatibility with legacy configs
     countdown_seconds: int = 3600
 
     large_image: str = ""
@@ -124,28 +140,35 @@ class Preset:
     button2_label: str = ""
     button2_url: str = ""
 
+    def normalized_timestamp_mode(self) -> TimestampMode:
+        try:
+            mode = TimestampMode(self.timestamp_mode)
+        except ValueError:
+            return TimestampMode.NONE
+        if mode in (TimestampMode.CUSTOM_START, TimestampMode.CUSTOM_RANGE):
+            return TimestampMode.CUSTOM
+        return mode
+
     def validate(self) -> list[str]:
-        """Return a list of human-readable validation errors (empty if valid)."""
+        """Return human-readable validation errors that would make Discord reject the payload."""
         errors: list[str] = []
 
         cid = _clean(self.client_id)
         if not cid:
-            errors.append("Application / Client ID is required.")
+            errors.append("Discord Application ID is required.")
         elif not cid.isdigit() or len(cid) < 15:
-            errors.append("Client ID must be a valid numeric Discord Application ID.")
+            errors.append("ID must be a valid numeric Discord Application ID.")
 
         for field_name, val, max_len in [
+            ("Name", self.activity_name, 128),
             ("Details", self.details, 128),
             ("State", self.state, 128),
             ("Large Image Text", self.large_text, 128),
             ("Small Image Text", self.small_text, 128),
         ]:
             s = _clean(val)
-            if s:
-                if len(s) < 2:
-                    errors.append(f"{field_name} must be at least 2 characters (or empty).")
-                elif len(s) > max_len:
-                    errors.append(f"{field_name} cannot exceed {max_len} characters.")
+            if len(s) > max_len:
+                errors.append(f"{field_name} cannot exceed {max_len} characters.")
 
         for field_name, val in [
             ("Details URL", self.details_url),
@@ -160,23 +183,8 @@ class Preset:
                 elif len(s) > 256:
                     errors.append(f"{field_name} cannot exceed 256 characters.")
 
-        if _clean(self.details_url) and not _clean(self.details):
-            errors.append("Details URL requires Details text to be set.")
-        if _clean(self.state_url) and not _clean(self.state):
-            errors.append("State URL requires State text to be set.")
-        if _clean(self.large_url) and not _clean(self.large_image):
-            errors.append("Large Image URL requires a Large Image key or URL.")
-        if _clean(self.small_url) and not _clean(self.small_image):
-            errors.append("Small Image URL requires a Small Image key or URL.")
-
-        if self.party_size < 0 or self.party_max < 0:
-            errors.append("Party size and max cannot be negative.")
-        elif (self.party_size > 0) != (self.party_max > 0):
-            errors.append("Both Party Size and Party Max must be set (or both 0).")
-        elif self.party_size > self.party_max:
-            errors.append("Party Size cannot be greater than Party Max.")
-        elif self.party_size > 0 and not _clean(self.state):
-            errors.append("Party info requires State text to be set so Discord renders it.")
+        if self.party_size > 0 and self.party_max > 0 and self.party_size > self.party_max:
+            errors.append("Party size cannot be greater than party max.")
 
         for idx, (label, url) in enumerate(
             [(self.button1_label, self.button1_url), (self.button2_label, self.button2_url)],
@@ -186,9 +194,9 @@ class Preset:
             u = _clean(url)
             if lbl or u:
                 if not lbl:
-                    errors.append(f"Button {idx} needs a label.")
+                    errors.append(f"Button {idx} needs text.")
                 elif len(lbl) > 32:
-                    errors.append(f"Button {idx} label cannot exceed 32 characters.")
+                    errors.append(f"Button {idx} text cannot exceed 32 characters.")
                 if not u:
                     errors.append(f"Button {idx} needs a URL.")
                 elif not _is_valid_http_url(u):
@@ -196,14 +204,11 @@ class Preset:
                 elif len(u) > 512:
                     errors.append(f"Button {idx} URL cannot exceed 512 characters.")
 
-        mode = self.timestamp_mode
-        if mode == TimestampMode.CUSTOM_RANGE.value:
+        mode = self.normalized_timestamp_mode()
+        if mode == TimestampMode.CUSTOM and self.custom_end_enabled:
             if self.custom_start_ts > 0 and self.custom_end_ts > 0:
                 if self.custom_end_ts <= self.custom_start_ts:
-                    errors.append("Custom End Time must be after Custom Start Time.")
-        elif mode == TimestampMode.CUSTOM_COUNTDOWN.value:
-            if self.countdown_seconds <= 0:
-                errors.append("Countdown duration must be greater than 0 seconds.")
+                    errors.append("Custom End timestamp must be after Start timestamp.")
 
         return errors
 
@@ -212,41 +217,43 @@ class Preset:
         *,
         connected_at: float | None = None,
         updated_at: float | None = None,
+        app_started_at: float | None = None,
         now: float | None = None,
     ) -> dict[str, int] | None:
         """Calculate the Discord `timestamps` object for the configured mode."""
         now_ts = time.time() if now is None else now
         try:
-            mode = TimestampMode(self.timestamp_mode)
+            raw_mode = TimestampMode(self.timestamp_mode)
         except ValueError:
-            mode = TimestampMode.NONE
+            raw_mode = TimestampMode.NONE
 
-        if mode == TimestampMode.NONE:
+        if raw_mode == TimestampMode.NONE:
             return None
-        if mode == TimestampMode.SINCE_CONNECT:
+        if raw_mode == TimestampMode.SINCE_CONNECT:
             start = int(connected_at if connected_at is not None else now_ts)
             return {"start": start}
-        if mode == TimestampMode.SINCE_UPDATE:
+        if raw_mode == TimestampMode.SINCE_UPDATE:
             start = int(updated_at if updated_at is not None else now_ts)
             return {"start": start}
-        if mode == TimestampMode.LOCAL_TIME:
+        if raw_mode == TimestampMode.SINCE_APP_START:
+            start = int(app_started_at if app_started_at is not None else now_ts)
+            return {"start": start}
+        if raw_mode == TimestampMode.LOCAL_TIME:
             local_dt = dt.datetime.fromtimestamp(now_ts)
             midnight = local_dt.replace(hour=0, minute=0, second=0, microsecond=0)
             return {"start": int(midnight.timestamp())}
-        if mode == TimestampMode.CUSTOM_START:
-            start = self.custom_start_ts if self.custom_start_ts > 0 else int(now_ts)
-            return {"start": int(start)}
-        if mode == TimestampMode.CUSTOM_COUNTDOWN:
+        if raw_mode == TimestampMode.CUSTOM_COUNTDOWN:
             base = updated_at if updated_at is not None else now_ts
             dur = max(1, int(self.countdown_seconds))
             return {"start": int(base), "end": int(base + dur)}
-        if mode == TimestampMode.CUSTOM_RANGE:
+        if raw_mode in (TimestampMode.CUSTOM, TimestampMode.CUSTOM_START, TimestampMode.CUSTOM_RANGE):
             ts: dict[str, int] = {}
-            if self.custom_start_ts > 0:
-                ts["start"] = int(self.custom_start_ts)
-            if self.custom_end_ts > 0:
+            start = self.custom_start_ts if self.custom_start_ts > 0 else int(now_ts)
+            ts["start"] = int(start)
+            use_end = self.custom_end_enabled or raw_mode == TimestampMode.CUSTOM_RANGE
+            if use_end and self.custom_end_ts > 0:
                 ts["end"] = int(self.custom_end_ts)
-            return ts or None
+            return ts
         return None
 
     def to_activity_payload(
@@ -254,6 +261,7 @@ class Preset:
         *,
         connected_at: float | None = None,
         updated_at: float | None = None,
+        app_started_at: float | None = None,
         now: float | None = None,
     ) -> dict[str, Any]:
         """Build the `activity` dictionary for Discord IPC `SET_ACTIVITY`."""
@@ -264,23 +272,28 @@ class Preset:
         if int(self.status_display_type) in (1, 2):
             activity["status_display_type"] = int(self.status_display_type)
 
-        details = _clean(self.details)
+        act_name = _pad_discord_str(self.activity_name)
+        if act_name:
+            activity["name"] = act_name
+
+        details = _pad_discord_str(self.details)
         if details:
             activity["details"] = details
             details_url = _clean(self.details_url)
-            if details_url:
+            if details_url and _is_valid_http_url(details_url):
                 activity["details_url"] = details_url
 
-        state = _clean(self.state)
+        state = _pad_discord_str(self.state)
         if state:
             activity["state"] = state
             state_url = _clean(self.state_url)
-            if state_url:
+            if state_url and _is_valid_http_url(state_url):
                 activity["state_url"] = state_url
 
         timestamps = self.compute_timestamps(
             connected_at=connected_at,
             updated_at=updated_at,
+            app_started_at=app_started_at,
             now=now,
         )
         if timestamps:
@@ -290,19 +303,22 @@ class Preset:
         if _clean(self.large_image):
             assets["large_image"] = _clean(self.large_image)
         if _clean(self.large_text):
-            assets["large_text"] = _clean(self.large_text)
-        if _clean(self.large_url) and _clean(self.large_image):
+            assets["large_text"] = _pad_discord_str(self.large_text)
+        if _clean(self.large_url) and _clean(self.large_image) and _is_valid_http_url(self.large_url):
             assets["large_url"] = _clean(self.large_url)
         if _clean(self.small_image):
             assets["small_image"] = _clean(self.small_image)
         if _clean(self.small_text):
-            assets["small_text"] = _clean(self.small_text)
-        if _clean(self.small_url) and _clean(self.small_image):
+            assets["small_text"] = _pad_discord_str(self.small_text)
+        if _clean(self.small_url) and _clean(self.small_image) and _is_valid_http_url(self.small_url):
             assets["small_url"] = _clean(self.small_url)
         if assets:
             activity["assets"] = assets
 
+        # Only send party when both size & max are positive
         if self.party_size > 0 and self.party_max >= self.party_size:
+            if "state" not in activity:
+                activity["state"] = "  "
             activity["party"] = {
                 "id": f"lumirpc-{self.id}",
                 "size": [int(self.party_size), int(self.party_max)],
@@ -313,7 +329,7 @@ class Preset:
             (_clean(self.button1_label), _clean(self.button1_url)),
             (_clean(self.button2_label), _clean(self.button2_url)),
         ]:
-            if lbl and url:
+            if lbl and url and _is_valid_http_url(url):
                 buttons.append({"label": lbl, "url": url})
         if buttons:
             activity["buttons"] = buttons
@@ -325,6 +341,7 @@ class Preset:
             "id": self.id,
             "name": self.name,
             "client_id": self.client_id,
+            "activity_name": self.activity_name,
             "app_name": self.app_name,
             "activity_type": int(self.activity_type),
             "status_display_type": int(self.status_display_type),
@@ -336,6 +353,7 @@ class Preset:
             "party_max": int(self.party_max),
             "timestamp_mode": self.timestamp_mode,
             "custom_start_ts": int(self.custom_start_ts),
+            "custom_end_enabled": bool(self.custom_end_enabled),
             "custom_end_ts": int(self.custom_end_ts),
             "countdown_seconds": int(self.countdown_seconds),
             "large_image": self.large_image,
@@ -352,10 +370,13 @@ class Preset:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "Preset":
+        raw_mode = str(data.get("timestamp_mode") or TimestampMode.NONE.value)
+        end_enabled = bool(data.get("custom_end_enabled", raw_mode == TimestampMode.CUSTOM_RANGE.value))
         return cls(
             id=str(data.get("id") or uuid.uuid4().hex[:12]),
             name=str(data.get("name") or "Untitled"),
             client_id=str(data.get("client_id") or ""),
+            activity_name=str(data.get("activity_name") or ""),
             app_name=str(data.get("app_name") or ""),
             activity_type=int(data.get("activity_type", ActivityType.PLAYING)),
             status_display_type=int(data.get("status_display_type", StatusDisplayType.NAME)),
@@ -365,8 +386,9 @@ class Preset:
             state_url=str(data.get("state_url") or ""),
             party_size=int(data.get("party_size", 0) or 0),
             party_max=int(data.get("party_max", 0) or 0),
-            timestamp_mode=str(data.get("timestamp_mode") or TimestampMode.NONE.value),
+            timestamp_mode=raw_mode,
             custom_start_ts=int(data.get("custom_start_ts", 0) or 0),
+            custom_end_enabled=end_enabled,
             custom_end_ts=int(data.get("custom_end_ts", 0) or 0),
             countdown_seconds=int(data.get("countdown_seconds", 3600) or 3600),
             large_image=str(data.get("large_image") or ""),

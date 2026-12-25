@@ -371,7 +371,7 @@ class DiscordPreviewCard(QFrame):
         except ValueError:
             act_type = ActivityType.PLAYING
 
-        app_name = preset.app_name.strip()
+        app_name = preset.activity_name.strip() or preset.app_name.strip()
         if not app_name and self._app_info and self._app_info.client_id == preset.client_id.strip():
             app_name = self._app_info.name
         if not app_name:
@@ -459,6 +459,7 @@ class DiscordPreviewCard(QFrame):
         ts = preset.compute_timestamps(
             connected_at=self._connected_at or self._preview_started_at,
             updated_at=self._updated_at or self._preview_started_at,
+            app_started_at=self._preview_started_at,
             now=now,
         )
         if not ts:

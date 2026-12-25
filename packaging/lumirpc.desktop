@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=LumiRPC
+GenericName=Discord Rich Presence Manager
+Comment=Custom Discord Rich Presence manager for Linux
+Exec=lumirpc
+Icon=lumirpc
+Terminal=false
+Categories=Network;Utility;
+Keywords=discord;rpc;rich presence;customrp;status;
+StartupNotify=true
+StartupWMClass=lumirpc

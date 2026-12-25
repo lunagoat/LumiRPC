@@ -1,0 +1,25 @@
+# Maintainer: lunagoat <lunagoat@pm.me>
+pkgname=lumirpc
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Custom Discord Rich Presence manager for Linux"
+arch=('any')
+url="https://github.com/lunagoat/LumiRPC"
+license=('MIT')
+depends=('python' 'python-pyqt6')
+makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "LumiRPC-$pkgver"
+  python -m build --wheel --no-isolation
+}
+
+package() {
+  cd "LumiRPC-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 packaging/lumirpc.desktop "$pkgdir/usr/share/applications/lumirpc.desktop"
+  install -Dm644 assets/lumirpc.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/lumirpc.svg"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

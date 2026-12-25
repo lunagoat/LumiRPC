@@ -44,24 +44,40 @@ sudo apt install python3-pyqt6 python3-pyqt6.qtsvg
 sudo dnf install python3-pyqt6
 ```
 
-### 2. Install or Run from Source
+### 2. One-Paste Install
+
+**While the repo is private** (via GitHub CLI `gh` or SSH):
 
 ```bash
-git clone https://github.com/lunagoat/LumiRPC.git
-cd LumiRPC
-
-# Option A: Install user launcher, .desktop entry, and SVG icon (~/.local)
-./install.sh
-lumirpc
-
-# Option B: Run directly without installing
-python3 -m lumirpc
+gh api repos/lunagoat/LumiRPC/contents/install.sh -H "Accept: application/vnd.github.raw" | bash
 ```
 
-To uninstall the user files installed by `install.sh`:
+Or with plain `git` + SSH:
 
 ```bash
-./install.sh --uninstall
+d="${XDG_DATA_HOME:-$HOME/.local/share}/lumirpc"; ([ -d "$d/.git" ] && git -C "$d" pull --ff-only || git clone --depth 1 git@github.com:lunagoat/LumiRPC.git "$d") && "$d/install.sh"
+```
+
+**Once the repo is public** (via `curl`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/lunagoat/LumiRPC/main/install.sh | bash
+```
+
+**Or from a local checkout:**
+
+```bash
+git clone git@github.com:lunagoat/LumiRPC.git
+cd LumiRPC
+./install.sh
+lumirpc
+```
+
+To uninstall:
+
+```bash
+"${XDG_DATA_HOME:-$HOME/.local/share}/lumirpc/install.sh" --uninstall
+# or from a local checkout: ./install.sh --uninstall
 ```
 
 ### 3. Set Up a Discord Application ID
